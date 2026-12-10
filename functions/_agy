@@ -9,8 +9,8 @@ function _agy() {
   typeset -A opt_args
 
   local -a agy_modes agy_efforts agy_output_formats agy_input_formats
-  agy_modes=(accept-edits plan)
-  agy_efforts=(low medium high)
+  agy_modes=(accept-edits auto plan)
+  agy_efforts=(low medium high xhigh max)
   agy_output_formats=(text json stream-json)
   agy_input_formats=(text stream-json)
 
@@ -26,6 +26,7 @@ function _agy() {
     'models:List available models'
     'plugin:Manage plugins (install, uninstall, list, enable, disable)'
     'plugins:Alias for plugin'
+    'remote-control:Manage the remote-control background daemon'
     'update:Update CLI'
   )
 
@@ -48,7 +49,9 @@ function _agy() {
     '(-p --print --prompt)'{-p,--print,--prompt}'[Run a single prompt non-interactively and print the response]:prompt:' \
     '--print-timeout[Timeout for print mode wait]:duration:' \
     '--project[Project ID or project name for the current CLI session]:project:' \
+    '--remote-control[Create a remote connection for the CLI session on start up]' \
     '--sandbox[Run in a sandbox with terminal restrictions enabled]' \
+    '--settings[Settings for this session only, as inline JSON or a file path]:settings:_files' \
     '(-h --help)'{-h,--help}'[Show help]' \
     '1:command:->command' \
     '*::arg:->args'
@@ -71,6 +74,9 @@ function _agy() {
             '--skip-aliases[Bypass shell profile alias purging]' \
             '--skip-path[Bypass shell profile PATH appending]' \
             '(-h --help)'{-h,--help}'[Show help]'
+          ;;
+        remote-control)
+          _agy_remote_control
           ;;
         mic-serve)
           _arguments \
@@ -105,6 +111,28 @@ function _agy_mcp() {
   case $state in
     subcommand)
       _describe -t commands 'agy mcp subcommand' subcommands
+      ;;
+    args)
+      _arguments '(-h --help)'{-h,--help}'[Show help]'
+      ;;
+  esac
+}
+
+function _agy_remote_control() {
+  local -a subcommands
+  subcommands=(
+    'start:Register and start the remote-control daemon'
+    'status:Show the daemon status'
+    'stop:Stop the daemon and unregister it'
+  )
+
+  _arguments -C \
+    '1:subcommand:->subcommand' \
+    '*::arg:->args'
+
+  case $state in
+    subcommand)
+      _describe -t commands 'agy remote-control subcommand' subcommands
       ;;
     args)
       _arguments '(-h --help)'{-h,--help}'[Show help]'

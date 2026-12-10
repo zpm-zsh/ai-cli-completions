@@ -16,7 +16,7 @@ local functions_dir="$plugin_dir/functions"
 typeset -A generators
 generators=(
   codex    'codex completion zsh'
-  opencode 'opencode completion zsh'
+  opencode 'opencode --completions zsh'
   copilot  'copilot completion zsh'
   crush    'crush completion zsh'
   mods     'mods completion zsh'
@@ -32,7 +32,7 @@ else
 fi
 
 local cmd tmp
-local -i failed=0
+local -i failed=0 changed=0
 
 for cmd in ${(o)targets}; do
   if [[ -z ${generators[$cmd]} ]]; then
@@ -45,23 +45,44 @@ for cmd in ${(o)targets}; do
     continue
   fi
 
-  tmp="$(mktemp)"
-  if ! eval "${generators[$cmd]}" >"$tmp" 2>/dev/null || [[ ! -s $tmp ]]; then
+  # `q` is also the name of unrelated tools; only Amazon Q ships this generator.
+  if [[ $cmd == q ]] && ! q --help 2>&1 | command grep -qi 'amazon q'; then
+    print "skip: 'q' is not the Amazon Q CLI"
+    continue
+  fi
+
+  tmp="$(mktemp "$functions_dir/.$cmd.XXXXXX")" || { (( failed++ )); continue }
+
+  if ! eval "${generators[$cmd]}" >|"$tmp" 2>/dev/null || [[ ! -s $tmp ]]; then
     print -u2 "fail: '${generators[$cmd]}' produced no output"
-    rm -f "$tmp"
+    command rm -f "$tmp"
+    (( failed++ ))
+    continue
+  fi
+
+  if [[ "$(head -n 1 "$tmp")" != '#compdef'* ]]; then
+    print -u2 "fail: output of '${generators[$cmd]}' is not a zsh completion (no #compdef)"
+    command rm -f "$tmp"
     (( failed++ ))
     continue
   fi
 
   if ! zsh -n "$tmp" 2>/dev/null; then
     print -u2 "fail: output of '${generators[$cmd]}' is not valid zsh"
-    rm -f "$tmp"
+    command rm -f "$tmp"
     (( failed++ ))
     continue
   fi
 
-  mv "$tmp" "$functions_dir/_$cmd"
-  chmod 644 "$functions_dir/_$cmd"
+  if [[ -e "$functions_dir/_$cmd" ]] && command cmp -s "$tmp" "$functions_dir/_$cmd"; then
+    command rm -f "$tmp"
+    print "unchanged: functions/_$cmd"
+    continue
+  fi
+
+  chmod 644 "$tmp"
+  command mv -f "$tmp" "$functions_dir/_$cmd"
+  (( changed++ ))
   print "updated: functions/_$cmd"
 done
 
@@ -70,4 +91,6 @@ if (( failed )); then
   exit 1
 fi
 
-print "Restart the shell or run 'zpm clean' to pick up the changes."
+if (( changed )); then
+  print "Restart the shell or run 'zpm clean' to pick up the changes."
+fi

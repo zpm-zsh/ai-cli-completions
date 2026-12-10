@@ -76,7 +76,7 @@ ai-cli-completions-update            # every installed CLI with a native generat
 ai-cli-completions-update codex q    # only the listed ones
 ```
 
-The script skips CLIs that aren't installed, validates output with `zsh -n`,
+The script skips CLIs that aren't installed, validates that the output starts with `#compdef` and passes `zsh -n`,
 and overwrites a file only when the result is valid. Then restart the shell:
 
 ```zsh
